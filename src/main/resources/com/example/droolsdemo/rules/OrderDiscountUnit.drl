@@ -1,0 +1,64 @@
+package com.example.droolsdemo.rules;
+unit OrderDiscountUnit;
+
+import com.example.droolsdemo.model.CustomerTier;
+import com.example.droolsdemo.model.Order;
+
+rule "Platinum Customer Discount"
+    salience 100
+when
+    $o : /orders[ customerTier == CustomerTier.PLATINUM, discountPercent < 20 ]
+then
+    modify($o) {
+        applyDiscount(20, "Platinum customer loyalty discount (20%)")
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": applied 20% Platinum discount");
+end
+
+rule "Gold Customer Discount"
+    salience 90
+when
+    $o : /orders[ customerTier == CustomerTier.GOLD, discountPercent < 15 ]
+then
+    modify($o) {
+        applyDiscount(15, "Gold customer loyalty discount (15%)")
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": applied 15% Gold discount");
+end
+
+rule "High Value Order Discount"
+    salience 80
+when
+    $o : /orders[ amount != null, amount.compareTo(highValueThreshold) >= 0, discountPercent < 12 ]
+then
+    modify($o) {
+        applyDiscount(12, "High-value order discount (12%)")
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": applied 12% high-value discount");
+end
+
+rule "Bulk Item Discount"
+    salience 70
+when
+    $o : /orders[ itemCount >= 10, discountPercent < 10 ]
+then
+    modify($o) {
+        applyDiscount(10, "Bulk order discount for 10+ items (10%)")
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": applied 10% bulk item discount");
+end
+
+rule "Silver Customer Discount"
+    salience 60
+when
+    $o : /orders[ customerTier == CustomerTier.SILVER, discountPercent < 5 ]
+then
+    modify($o) {
+        applyDiscount(5, "Silver customer loyalty discount (5%)")
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": applied 5% Silver discount");
+end
+
+query FindDiscountedOrders
+    $o : /orders[ discountPercent > 0 ]
+end
