@@ -1,6 +1,6 @@
 # Spring Boot + Drools Rule Unit Demo
 
-A minimal Spring Boot demo project showcasing **Drools 10 Rule Units** (`drools-ruleunits-engine`) with an order discount evaluation REST API.
+A Spring Boot demo project showcasing **multiple Drools 10 Rule Units** (`drools-ruleunits-engine`) orchestrated sequentially over a shared `DataStore<Order>`.
 
 ## Tech Stack
 
@@ -9,12 +9,21 @@ A minimal Spring Boot demo project showcasing **Drools 10 Rule Units** (`drools-
 - Drools 10.1.0 (`drools-ruleunits-engine`, `drools-model-compiler`, `drools-wiring-dynamic`)
 - Maven
 
-## Project Structure
+## Rule Units
 
-- `OrderDiscountUnit` (`src/main/java/com/example/droolsdemo/rules/OrderDiscountUnit.java`) — `RuleUnitData` containing a typed `DataStore<Order>`, a configurable `highValueThreshold`, and an `auditLog`.
-- `OrderDiscountUnit.drl` (`src/main/resources/com/example/droolsdemo/rules/OrderDiscountUnit.drl`) — Rules using OOPath expressions (`/orders[...]`), `salience`, `modify`, and a `FindDiscountedOrders` query.
-- `OrderDiscountService` — Creates a `RuleUnitInstance`, fires rules, and executes the `FindDiscountedOrders` query.
-- `OrderDiscountController` — Exposes `/api/discounts/demo` and `/api/discounts/evaluate`.
+1. **`OrderDiscountUnit`** (`OrderDiscountUnit.drl`)
+   - Evaluates loyalty (`PLATINUM` 20%, `GOLD` 15%, `SILVER` 5%), high-value (12%), and bulk item (10+) discounts.
+   - Exposes query `FindDiscountedOrders`.
+2. **`OrderFraudCheckUnit`** (`OrderFraudCheckUnit.drl`)
+   - Flags `STANDARD` orders >= `$1000` or any order with `>= 50` items as `HIGH` risk (`flaggedForReview = true`).
+   - Marks high-value loyalty orders as `MEDIUM` risk for light monitoring.
+   - Exposes query `FindFlaggedOrders`.
+3. **`OrderShippingUnit`** (`OrderShippingUnit.drl`)
+   - Consumes the updated `finalAmount` and `flaggedForReview` state from the previous units.
+   - Places flagged orders on `MANUAL_HOLD`, grants `FREE_EXPRESS` to `PLATINUM` or orders with `finalAmount >= $250`, assigns `EXPRESS` (`$25.00`) to `GOLD`, and `STANDARD` (`$12.00`) otherwise.
+   - Exposes query `FindFreeShippingOrders`.
+
+`OrderProcessingService` runs all three rule units in sequence over a shared `DataStore<Order>` and returns per-unit execution summaries (`rulesFired` and `auditLog`).
 
 ## Running the App
 
@@ -24,13 +33,26 @@ mvn spring-boot:run
 
 ## Endpoints
 
-### Run built-in demo
+### Multi-unit pipeline (all 3 Rule Units)
+
+```bash
+curl http://localhost:8080/api/orders/demo
+```
+
+```bash
+curl -X POST http://localhost:8080/api/orders/process \
+  -H "Content-Type: application/json" \
+  -d '[
+    {"orderId": "ORD-300", "customerTier": "STANDARD", "amount": 1500.00, "itemCount": 2},
+    {"orderId": "ORD-301", "customerTier": "PLATINUM", "amount": 100.00, "itemCount": 1}
+  ]'
+```
+
+### Discount unit only
 
 ```bash
 curl http://localhost:8080/api/discounts/demo
 ```
-
-### Evaluate custom orders
 
 ```bash
 curl -X POST "http://localhost:8080/api/discounts/evaluate?highValueThreshold=500" \

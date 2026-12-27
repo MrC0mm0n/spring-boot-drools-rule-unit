@@ -1,0 +1,43 @@
+package com.example.droolsdemo.rules;
+unit OrderFraudCheckUnit;
+
+import com.example.droolsdemo.model.CustomerTier;
+import com.example.droolsdemo.model.Order;
+import com.example.droolsdemo.model.RiskLevel;
+
+rule "Flag Very High Value Standard Order"
+    salience 100
+when
+    $o : /orders[ customerTier == CustomerTier.STANDARD, amount != null, amount.compareTo(highRiskAmountThreshold) >= 0, riskLevel != RiskLevel.HIGH ]
+then
+    modify($o) {
+        flagRisk(RiskLevel.HIGH, "Standard customer order exceeds high-risk amount threshold")
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": flagged HIGH risk (high-value STANDARD order)");
+end
+
+rule "Flag Excessive Item Quantity"
+    salience 90
+when
+    $o : /orders[ itemCount >= highRiskItemThreshold, riskLevel != RiskLevel.HIGH ]
+then
+    modify($o) {
+        flagRisk(RiskLevel.HIGH, "Order item count exceeds high-risk threshold")
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": flagged HIGH risk (excessive item quantity)");
+end
+
+rule "Mark High Value Loyalty Order Medium Risk"
+    salience 80
+when
+    $o : /orders[ customerTier != CustomerTier.STANDARD, amount != null, amount.compareTo(highRiskAmountThreshold) >= 0, riskLevel == RiskLevel.LOW ]
+then
+    modify($o) {
+        flagRisk(RiskLevel.MEDIUM, "High-value loyalty order marked for light monitoring")
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": marked MEDIUM risk (high-value loyalty order)");
+end
+
+query FindFlaggedOrders
+    $o : /orders[ flaggedForReview == true ]
+end

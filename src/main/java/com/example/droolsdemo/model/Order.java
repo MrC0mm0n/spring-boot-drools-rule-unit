@@ -13,6 +13,11 @@ public class Order {
     private BigDecimal discountAmount = BigDecimal.ZERO;
     private BigDecimal finalAmount = BigDecimal.ZERO;
     private String appliedReason;
+    private RiskLevel riskLevel = RiskLevel.LOW;
+    private boolean flaggedForReview;
+    private String riskReason;
+    private ShippingMethod shippingMethod = ShippingMethod.STANDARD;
+    private BigDecimal shippingCost = BigDecimal.ZERO;
 
     public Order() {
     }
@@ -105,5 +110,53 @@ public class Order {
 
     public void setAppliedReason(String appliedReason) {
         this.appliedReason = appliedReason;
+    }
+
+    public void flagRisk(RiskLevel level, String reason) {
+        if (level.ordinal() >= this.riskLevel.ordinal()) {
+            this.riskLevel = level;
+            this.riskReason = reason;
+            this.flaggedForReview = level == RiskLevel.HIGH;
+        }
+    }
+
+    public RiskLevel getRiskLevel() {
+        return riskLevel;
+    }
+
+    public void setRiskLevel(RiskLevel riskLevel) {
+        this.riskLevel = riskLevel;
+    }
+
+    public boolean isFlaggedForReview() {
+        return flaggedForReview;
+    }
+
+    public void setFlaggedForReview(boolean flaggedForReview) {
+        this.flaggedForReview = flaggedForReview;
+    }
+
+    public String getRiskReason() {
+        return riskReason;
+    }
+
+    public void setRiskReason(String riskReason) {
+        this.riskReason = riskReason;
+    }
+
+    public ShippingMethod getShippingMethod() {
+        return shippingMethod;
+    }
+
+    public void setShippingMethod(ShippingMethod shippingMethod) {
+        this.shippingMethod = shippingMethod;
+    }
+
+    public BigDecimal getShippingCost() {
+        return shippingCost;
+    }
+
+    public void setShippingCost(BigDecimal shippingCost) {
+        this.shippingCost = shippingCost;
     }
 }

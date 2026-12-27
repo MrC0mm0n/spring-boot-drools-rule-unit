@@ -1,0 +1,74 @@
+package com.example.droolsdemo.rules;
+unit OrderShippingUnit;
+
+import com.example.droolsdemo.model.CustomerTier;
+import com.example.droolsdemo.model.Order;
+import com.example.droolsdemo.model.ShippingMethod;
+import java.math.BigDecimal;
+
+rule "Hold Flagged Orders"
+    salience 100
+when
+    $o : /orders[ flaggedForReview == true, shippingMethod != ShippingMethod.MANUAL_HOLD ]
+then
+    modify($o) {
+        setShippingMethod(ShippingMethod.MANUAL_HOLD),
+        setShippingCost(BigDecimal.ZERO)
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": placed on MANUAL_HOLD pending review");
+end
+
+rule "Free Express Shipping For Platinum Or High Final Amount"
+    salience 90
+when
+    $o : /orders[
+        flaggedForReview == false,
+        shippingMethod != ShippingMethod.FREE_EXPRESS,
+        (customerTier == CustomerTier.PLATINUM || (finalAmount != null && finalAmount.compareTo(freeShippingThreshold) >= 0))
+    ]
+then
+    modify($o) {
+        setShippingMethod(ShippingMethod.FREE_EXPRESS),
+        setShippingCost(BigDecimal.ZERO)
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": assigned FREE_EXPRESS shipping ($0.00)");
+end
+
+rule "Express Shipping For Gold Customers"
+    salience 80
+when
+    $o : /orders[
+        flaggedForReview == false,
+        customerTier == CustomerTier.GOLD,
+        shippingMethod != ShippingMethod.FREE_EXPRESS,
+        shippingMethod != ShippingMethod.EXPRESS
+    ]
+then
+    modify($o) {
+        setShippingMethod(ShippingMethod.EXPRESS),
+        setShippingCost(expressShippingFee)
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": assigned EXPRESS shipping ($" + expressShippingFee + ")");
+end
+
+rule "Standard Shipping Fee"
+    salience 70
+when
+    $o : /orders[
+        flaggedForReview == false,
+        customerTier != CustomerTier.PLATINUM,
+        customerTier != CustomerTier.GOLD,
+        (finalAmount == null || finalAmount.compareTo(freeShippingThreshold) < 0),
+        shippingCost.compareTo(standardShippingFee) != 0
+    ]
+then
+    modify($o) {
+        setShippingMethod(ShippingMethod.STANDARD),
+        setShippingCost(standardShippingFee)
+    };
+    auditLog.add("Order " + $o.getOrderId() + ": assigned STANDARD shipping ($" + standardShippingFee + ")");
+end
+
+query FindFreeShippingOrders
+    $o : /orders[ shippingMethod == ShippingMethod.FREE_EXPRESS ]
+end
